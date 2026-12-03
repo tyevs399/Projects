@@ -9,7 +9,7 @@ from django.utils import timezone
 from .models import Order, OrderItem, Product, StripeWebhookEvent
 
 
-RESERVATION_MINUTES = 30
+RESERVATION_MINUTES = 35
 
 
 def stripe_is_configured():
@@ -49,6 +49,10 @@ def create_checkout_session(request, order, items):
                 'product_data': {'name': item['product'].name},
             },
         })
+    minimum_expiry = timezone.now() + timedelta(minutes=31)
+    if order.reservation_expires_at < minimum_expiry:
+        order.reservation_expires_at = minimum_expiry
+        order.save(update_fields=['reservation_expires_at'])
     expires_at = int(order.reservation_expires_at.timestamp())
     success_url = request.build_absolute_uri(
         f'/orders/{order.confirmation_code}/?session_id={{CHECKOUT_SESSION_ID}}'
