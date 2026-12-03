@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from .models import Order, OrderItem, Product, ProjectTutorial
 from .payments import create_checkout_session, record_webhook_event, reconcile_expired_reservations
+from .management.commands.seed_marketplace import PRODUCTS as SEEDED_PRODUCTS
 
 
 class MarketplaceFlowTests(TestCase):
@@ -157,6 +158,8 @@ class MarketplaceFlowTests(TestCase):
             },
         )
         call_command('seed_marketplace', stdout=StringIO())
+        self.assertEqual(len(SEEDED_PRODUCTS), 50)
+        self.assertEqual(Product.objects.filter(slug__in=[p['slug'] for p in SEEDED_PRODUCTS]).count(), 50)
         board.refresh_from_db()
         self.assertEqual(board.stock, 1)
         self.assertEqual(board.price, Decimal('19.99'))
