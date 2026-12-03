@@ -39,8 +39,13 @@ class Order(models.Model):
 	class Status(models.TextChoices):
 		PENDING = 'pending', 'Pending payment'
 		PLACED = 'placed', 'Placed'
+		PROCESSING = 'processing', 'Processing'
+		SHIPPED = 'shipped', 'Shipped'
+		DELIVERED = 'delivered', 'Delivered'
 		FULFILLED = 'fulfilled', 'Fulfilled'
 		CANCELLED = 'cancelled', 'Cancelled'
+		REFUNDED = 'refunded', 'Refunded'
+		FAILED = 'failed', 'Failed'
 
 	class PaymentStatus(models.TextChoices):
 		DEMO = 'demo', 'Demo (not paid)'
