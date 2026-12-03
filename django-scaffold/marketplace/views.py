@@ -18,6 +18,7 @@ from .payments import (
 	record_webhook_event,
 	reservation_expiry,
 	release_order_stock,
+	session_payment_matches_order,
 	stripe_client,
 	stripe_configuration_is_partial,
 	stripe_is_configured,
@@ -156,7 +157,7 @@ def checkout(request):
 	if request.method == 'POST' and form.is_valid():
 		stripe_ready = stripe_is_configured()
 		if stripe_configuration_is_partial():
-			form.add_error(None, 'Configure both Stripe secret and webhook keys, or unset both to use the unpaid demo checkout.')
+			form.add_error(None, 'Configure a Stripe test secret key and webhook signing secret, or unset both to use the unpaid demo checkout.')
 		else:
 			order = None
 			with transaction.atomic():
@@ -215,7 +216,7 @@ def order_confirmation(request, code):
 	if session_id and stripe_is_configured() and session_id == order.stripe_session_id:
 		try:
 			session = stripe_client().v1.checkout.sessions.retrieve(session_id)
-			if session.status == 'complete' and session.payment_status == 'paid':
+			if session.status == 'complete' and session_payment_matches_order(order, session):
 				mark_order_paid(order.confirmation_code, session.id)
 				request.session['cart'] = {}
 		except stripe.StripeError:
@@ -242,7 +243,7 @@ def checkout_cancel(request, code):
 					cart_data[key] = cart_data.get(key, 0) + item.quantity
 				request.session['cart'] = cart_data
 				messages.info(request, 'Payment was cancelled. Your items are back in your bag.')
-			done = session.status == 'complete' and session.payment_status == 'paid'
+			done = session.status == 'complete' and session_payment_matches_order(order, session)
 			if done:
 				mark_order_paid(order.confirmation_code, session.id)
 				return redirect('marketplace:order_confirmation', code=order.confirmation_code)

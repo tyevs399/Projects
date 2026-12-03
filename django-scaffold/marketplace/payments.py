@@ -13,16 +13,20 @@ RESERVATION_MINUTES = 30
 
 
 def stripe_is_configured():
-    return bool(settings.STRIPE_SECRET_KEY and settings.STRIPE_WEBHOOK_SECRET)
+    return (
+        settings.STRIPE_SECRET_KEY.startswith('sk_test_')
+        and settings.STRIPE_WEBHOOK_SECRET.startswith('whsec_')
+    )
 
 
 def stripe_configuration_is_partial():
-    return bool(settings.STRIPE_SECRET_KEY) != bool(settings.STRIPE_WEBHOOK_SECRET)
+    has_configuration = bool(settings.STRIPE_SECRET_KEY or settings.STRIPE_WEBHOOK_SECRET)
+    return has_configuration and not stripe_is_configured()
 
 
 def stripe_client():
-    if not settings.STRIPE_SECRET_KEY:
-        raise RuntimeError('STRIPE_SECRET_KEY is not configured.')
+    if not settings.STRIPE_SECRET_KEY.startswith('sk_test_'):
+        raise RuntimeError('A Stripe test-mode secret key (sk_test_) is required.')
     return stripe.StripeClient(settings.STRIPE_SECRET_KEY)
 
 
@@ -79,6 +83,31 @@ def mark_order_paid(order_code, session_id):
         return order
 
 
+def session_identifies_order(order, session):
+    session_id = session.get('id')
+    metadata = session.get('metadata') or {}
+    order_code = metadata.get('order_code') or session.get('client_reference_id')
+    return (
+        bool(session_id)
+        and str(order.confirmation_code) == str(order_code)
+        and (not order.stripe_session_id or order.stripe_session_id == session_id)
+    )
+
+
+def session_payment_matches_order(order, session):
+    try:
+        amount_total = int(session.get('amount_total'))
+    except (TypeError, ValueError):
+        return False
+    expected_amount = int((order.total * Decimal('100')).quantize(Decimal('1')))
+    return (
+        session_identifies_order(order, session)
+        and amount_total == expected_amount
+        and str(session.get('currency', '')).lower() == settings.STRIPE_CURRENCY
+        and session.get('payment_status') == 'paid'
+    )
+
+
 def release_order_stock(order_id):
     with transaction.atomic():
         order = Order.objects.select_for_update().filter(pk=order_id).first()
@@ -104,27 +133,17 @@ def release_order_stock(order_id):
 
 
 def apply_checkout_session_event(event_type, session):
-    session_id = session.get('id')
     metadata = session.get('metadata') or {}
     order_code = metadata.get('order_code') or session.get('client_reference_id')
-    if not session_id or not order_code:
+    if not order_code:
         return
-    order = Order.objects.filter(
-        confirmation_code=order_code,
-    ).filter(
-        stripe_session_id__isnull=True,
-    ).first()
-    if not order:
-        order = Order.objects.filter(
-            confirmation_code=order_code,
-            stripe_session_id=session_id,
-        ).first()
-    if not order:
+    order = Order.objects.filter(confirmation_code=order_code).first()
+    if not order or not session_identifies_order(order, session):
         return
     if event_type in ('checkout.session.completed', 'checkout.session.async_payment_succeeded'):
-        if session.get('payment_status') == 'paid':
-            mark_order_paid(order.confirmation_code, session_id)
-    elif event_type == 'checkout.session.expired':
+        if session_payment_matches_order(order, session):
+            mark_order_paid(order.confirmation_code, session.get('id'))
+    elif event_type in ('checkout.session.expired', 'checkout.session.async_payment_failed'):
         release_order_stock(order.pk)
 
 
@@ -157,15 +176,12 @@ def reconcile_expired_reservations():
     ).exclude(stripe_session_id__isnull=True)
     reconciled = 0
     for order in expired_orders.iterator():
-        try:
-            session = client.v1.checkout.sessions.retrieve(order.stripe_session_id)
-            if session.status == 'open':
-                session = client.v1.checkout.sessions.expire(order.stripe_session_id)
-            if session.status == 'expired':
-                reconciled += release_order_stock(order.pk)
-            elif session.status == 'complete' and session.payment_status == 'paid':
-                mark_order_paid(order.confirmation_code, session.id)
-                reconciled += 1
-        except stripe.StripeError:
-            continue
+        session = client.v1.checkout.sessions.retrieve(order.stripe_session_id)
+        if session.status == 'open':
+            session = client.v1.checkout.sessions.expire(order.stripe_session_id)
+        if session.status == 'expired':
+            reconciled += release_order_stock(order.pk)
+        elif session.status == 'complete' and session_payment_matches_order(order, session):
+            mark_order_paid(order.confirmation_code, session.id)
+            reconciled += 1
     return reconciled
