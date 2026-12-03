@@ -22,8 +22,23 @@ PRODUCTS = [
     {'name': 'ESP-WROOM-32 DevKit Board', 'slug': 'esp-wroom-32-devkit-board', 'maker': 'Espressif-compatible', 'category': Product.Category.IOT, 'price': '15.50', 'stock': 18, 'featured': False, 'image_url': 'marketplace/images/esp32-wroom-module.jpg', 'image_alt': 'ESP-WROOM-32 module mounted on an ESP32 development board', 'description': 'A Wi-Fi and Bluetooth module mounted on a development board for learning embedded networking and testing devices in an isolated lab you own or are authorized to assess.'},
     {'name': 'Temperature-Controlled Soldering Station', 'slug': 'temperature-controlled-soldering-station', 'maker': 'Benchcraft', 'category': Product.Category.BENCH, 'price': '64.00', 'stock': 7, 'featured': False, 'image_url': 'marketplace/images/soldering-station.jpg', 'image_alt': 'DIY electronics soldering station, representative image', 'description': 'A compact adjustable station for through-hole and light electronics work. Includes an iron, stand, brass-wool tip cleaner, and power lead.'},
     {'name': 'Electronics Workbench Starter Set', 'slug': 'electronics-workbench-starter-set', 'maker': 'Benchcraft', 'category': Product.Category.BENCH, 'price': '21.00', 'stock': 11, 'featured': False, 'image_url': 'marketplace/images/electronics-workbench.jpg', 'image_alt': 'Electronics hobbyist workbench with tools and test equipment', 'description': 'A practical bench starter set for organizing small components and basic electronics work. Check ESD ratings and grounding details on the exact supplied mat before handling sensitive hardware.'},
-    {'name': 'Lead-Free Solder Wire, 100 g', 'slug': 'lead-free-solder-wire', 'maker': 'Circuit Supply Co.', 'category': Product.Category.BENCH, 'price': '13.50', 'stock': 25, 'featured': False, 'image_url': 'marketplace/images/soldering-station.jpg', 'image_alt': 'Soldering equipment at an electronics workbench', 'description': 'Fine 0.8 mm lead-free solder wire for electronics assembly and repair. Keep the work area ventilated and use appropriate fume extraction.'},
+    {'name': 'Lead-Free Solder Wire, 100 g', 'slug': 'lead-free-solder-wire', 'maker': 'Circuit Supply Co.', 'category': Product.Category.BENCH, 'price': '13.50', 'stock': 25, 'featured': False, 'image_url': 'marketplace/images/soldering-station.jpg', 'image_alt': 'Representative soldering-bench image; the supplied item is solder wire', 'description': 'Fine 0.8 mm lead-free solder wire for electronics assembly and repair. Keep the work area ventilated and use appropriate fume extraction.'},
 ]
+
+LEGACY_REMOTE_IMAGE_FIXES = {
+    'esp32-s3-iot-lab-board': {
+        'image_url': 'marketplace/images/esp32-dev-board.jpg',
+        'image_alt': 'Representative ESP32 development-board image; verify the exact S3 model and revision',
+    },
+    'fido2-usb-a-security-key': {
+        'image_url': 'marketplace/images/fido2-security-key.png',
+        'image_alt': 'Representative FIDO2 security-key image; verify the supplied USB-A model',
+    },
+    'fido2-usb-c-security-key': {
+        'image_url': 'marketplace/images/fido2-security-key.png',
+        'image_alt': 'Representative FIDO2 security-key image; verify the supplied USB-C model',
+    },
+}
 
 
 class Command(BaseCommand):
@@ -46,6 +61,14 @@ class Command(BaseCommand):
             ).delete()
         for product_data in PRODUCTS:
             Product.objects.get_or_create(slug=product_data['slug'], defaults=product_data)
+        solder_wire_alt = next(
+            product['image_alt'] for product in PRODUCTS if product['slug'] == 'lead-free-solder-wire'
+        )
+        Product.objects.filter(slug='lead-free-solder-wire').update(image_alt=solder_wire_alt)
+        for slug, image_data in LEGACY_REMOTE_IMAGE_FIXES.items():
+            product = Product.objects.filter(slug=slug).first()
+            if product and product.image_url.startswith(('http://', 'https://')):
+                Product.objects.filter(pk=product.pk).update(**image_data)
         products = {product.slug: product for product in Product.objects.filter(slug__in=[p['slug'] for p in PRODUCTS])}
         tutorials = [
             {
