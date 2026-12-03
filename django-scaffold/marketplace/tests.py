@@ -1,12 +1,17 @@
+from datetime import timedelta
 from io import StringIO
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.contrib import admin
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from .models import Order, OrderItem, Product, ProjectTutorial
+from .payments import record_webhook_event, reconcile_expired_reservations
 
 
 class MarketplaceFlowTests(TestCase):
@@ -130,3 +135,179 @@ class MarketplaceFlowTests(TestCase):
         drone_project = ProjectTutorial.objects.get(slug='esp32-microdrone-telemetry-add-on')
         self.assertIn('not a complete drone kit', drone_project.introduction)
         self.assertIn('flight controller', drone_project.steps[0]['body'])
+
+
+class StripePaymentTests(TestCase):
+    def setUp(self):
+        self.product = Product.objects.create(
+            name='Lab board',
+            slug='lab-board',
+            maker='Test bench',
+            category=Product.Category.IOT,
+            description='Development board.',
+            price=Decimal('25.00'),
+            image_url='marketplace/images/esp32-dev-board.jpg',
+            image_alt='ESP32 development board',
+            stock=4,
+        )
+
+    @staticmethod
+    def checkout_data():
+        return {
+            'customer_name': 'Alex Example',
+            'email': 'alex@example.com',
+            'address': '12 Market Street',
+            'city': 'Portland',
+            'postal_code': '97201',
+        }
+
+    def create_pending_order(self):
+        order = Order.objects.create(
+            **self.checkout_data(),
+            status=Order.Status.PENDING,
+            payment_status=Order.PaymentStatus.PENDING,
+            stripe_session_id='cs_test_order',
+            reservation_expires_at=timezone.now() - timedelta(minutes=1),
+            total=Decimal('25.00'),
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=self.product,
+            product_name=self.product.name,
+            unit_price=self.product.price,
+            quantity=1,
+        )
+        self.product.stock = 3
+        self.product.save(update_fields=['stock'])
+        return order
+
+    @staticmethod
+    def checkout_session(order, **overrides):
+        session = {
+            'id': 'cs_test_order',
+            'metadata': {'order_code': str(order.confirmation_code)},
+            'client_reference_id': str(order.confirmation_code),
+            'payment_status': 'paid',
+            'amount_total': 2500,
+            'currency': 'usd',
+        }
+        session.update(overrides)
+        return session
+
+    @override_settings(STRIPE_SECRET_KEY='sk_test_example', STRIPE_WEBHOOK_SECRET='whsec_example')
+    @patch('marketplace.views.create_checkout_session')
+    def test_stripe_checkout_reserves_stock_and_keeps_cart_until_payment(self, create_session):
+        create_session.return_value = SimpleNamespace(id='cs_test_new', url='https://checkout.stripe.test/session')
+        self.client.post(reverse('marketplace:add_to_cart', args=[self.product.id]), {'quantity': 1})
+
+        response = self.client.post(reverse('marketplace:checkout'), self.checkout_data())
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], 'https://checkout.stripe.test/session')
+        order = Order.objects.get()
+        self.product.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.PaymentStatus.PENDING)
+        self.assertEqual(order.status, Order.Status.PENDING)
+        self.assertEqual(self.product.stock, 3)
+        self.assertEqual(self.client.session['cart'], {str(self.product.id): 1})
+        create_session.assert_called_once()
+
+    @override_settings(STRIPE_SECRET_KEY='sk_live_not_allowed', STRIPE_WEBHOOK_SECRET='whsec_example')
+    def test_live_stripe_key_is_rejected_without_creating_order(self):
+        self.client.post(reverse('marketplace:add_to_cart', args=[self.product.id]), {'quantity': 1})
+
+        response = self.client.post(reverse('marketplace:checkout'), self.checkout_data())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Stripe test secret key')
+        self.assertFalse(Order.objects.exists())
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 4)
+
+    @override_settings(STRIPE_SECRET_KEY='sk_test_example', STRIPE_WEBHOOK_SECRET='whsec_example')
+    @patch('marketplace.views.create_checkout_session', side_effect=ValueError('session unavailable'))
+    def test_failed_stripe_session_releases_stock(self, create_session):
+        self.client.post(reverse('marketplace:add_to_cart', args=[self.product.id]), {'quantity': 1})
+
+        response = self.client.post(reverse('marketplace:checkout'), self.checkout_data())
+
+        order = Order.objects.get()
+        self.product.refresh_from_db()
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'reserved stock has been released')
+        self.assertEqual(order.payment_status, Order.PaymentStatus.FAILED)
+        self.assertTrue(order.stock_released)
+        self.assertEqual(self.product.stock, 4)
+
+    def test_webhook_marks_paid_only_when_order_amount_matches_and_is_idempotent(self):
+        order = self.create_pending_order()
+        event = {
+            'id': 'evt_paid_once',
+            'type': 'checkout.session.completed',
+            'data': {'object': self.checkout_session(order)},
+        }
+
+        self.assertTrue(record_webhook_event(event))
+        self.assertFalse(record_webhook_event(event))
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.PaymentStatus.PAID)
+        self.assertEqual(order.status, Order.Status.PLACED)
+        self.assertEqual(Order.objects.count(), 1)
+
+    def test_webhook_does_not_mark_underpayment_as_paid(self):
+        order = self.create_pending_order()
+        event = {
+            'id': 'evt_underpaid',
+            'type': 'checkout.session.completed',
+            'data': {'object': self.checkout_session(order, amount_total=2499)},
+        }
+
+        record_webhook_event(event)
+
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.PaymentStatus.PENDING)
+
+    def test_expired_webhook_releases_stock_once(self):
+        order = self.create_pending_order()
+        event = {
+            'id': 'evt_expired_once',
+            'type': 'checkout.session.expired',
+            'data': {'object': self.checkout_session(order, payment_status='unpaid')},
+        }
+
+        self.assertTrue(record_webhook_event(event))
+        self.assertFalse(record_webhook_event(event))
+        order.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.PaymentStatus.FAILED)
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertTrue(order.stock_released)
+        self.assertEqual(self.product.stock, 4)
+
+    @override_settings(STRIPE_SECRET_KEY='sk_test_example', STRIPE_WEBHOOK_SECRET='whsec_example')
+    def test_invalid_webhook_signature_is_rejected(self):
+        response = self.client.post(
+            reverse('marketplace:stripe_webhook'),
+            data=b'{}',
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Order.objects.exists())
+
+    @override_settings(STRIPE_SECRET_KEY='sk_test_example', STRIPE_WEBHOOK_SECRET='whsec_example')
+    @patch('marketplace.payments.stripe_client')
+    def test_reconciliation_releases_expired_reservation(self, get_client):
+        self.create_pending_order()
+        sessions = SimpleNamespace(
+            retrieve=lambda session_id: SimpleNamespace(status='expired'),
+        )
+        get_client.return_value = SimpleNamespace(
+            v1=SimpleNamespace(checkout=SimpleNamespace(sessions=sessions))
+        )
+
+        reconciled = reconcile_expired_reservations()
+
+        self.product.refresh_from_db()
+        self.assertEqual(reconciled, 1)
+        self.assertEqual(self.product.stock, 4)
