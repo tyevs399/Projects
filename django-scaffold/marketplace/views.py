@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 
 from .forms import CheckoutForm
 from .models import Order, OrderItem, Product, ProjectTutorial
+from .notifications import send_order_receipt
 from .payments import (
 	create_checkout_session,
 	demo_checkout_is_available,
@@ -40,6 +41,25 @@ def _cart_items(request):
 def _cart_summary(request):
 	items = _cart_items(request)
 	return items, sum((item['line_total'] for item in items), Decimal('0.00'))
+
+
+POLICY_COPY = {
+	'privacy': ('Privacy', 'Blue Trestle collects only information needed to process a checkout, provide order support, and meet legal or payment obligations. Do not submit payment-card details through this form. We do not sell personal information.'),
+	'terms': ('Terms', 'Use this prototype only for lawful defensive security, authorized testing, electronics, and educational purposes. Orders are not accepted for fulfillment until the launch owner confirms supplier, tax, shipping, warranty, and refund readiness.'),
+	'shipping': ('Shipping', 'Live shipping rates, origins, carriers, delivery promises, and fulfillment responsibilities are not yet configured. Checkout does not add a shipping charge until those operations are verified.'),
+	'returns': ('Returns and refunds', 'No live refund promise is active until the legal seller, return window, return shipping responsibility, warranty owner, and refund process are configured and published.'),
+	'support': ('Support', 'For prototype questions, do not send passwords, private keys, card details, or sensitive network information. Use the order reference and general issue description.'),
+}
+
+
+def policy_page(request, page):
+	title, copy = POLICY_COPY[page]
+	items, _ = _cart_summary(request)
+	return render(request, 'marketplace/policy.html', {
+		'title': title,
+		'copy': copy,
+		'cart_count': sum(item['quantity'] for item in items),
+	})
 
 
 def home(request):
@@ -176,6 +196,9 @@ def checkout(request):
 				else:
 					order = Order.objects.create(
 						**form.cleaned_data,
+						subtotal=total,
+						shipping=Decimal('0.00'),
+						tax=Decimal('0.00'),
 						total=total,
 						status=Order.Status.PENDING if stripe_ready else Order.Status.PLACED,
 						payment_status=Order.PaymentStatus.PENDING if stripe_ready else Order.PaymentStatus.DEMO,
@@ -204,6 +227,7 @@ def checkout(request):
 					return redirect(session.url)
 			elif order:
 				request.session['cart'] = {}
+				send_order_receipt(order)
 				return redirect('marketplace:order_confirmation', code=order.confirmation_code)
 	return render(request, 'marketplace/checkout.html', {
 		'form': form,

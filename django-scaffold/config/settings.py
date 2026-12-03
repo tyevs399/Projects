@@ -155,3 +155,7 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 STRIPE_SECRET_KEY = os.environ.get('STRIPE_SECRET_KEY', '')
 STRIPE_WEBHOOK_SECRET = os.environ.get('STRIPE_WEBHOOK_SECRET', '')
 STRIPE_CURRENCY = os.environ.get('STRIPE_CURRENCY', 'usd').lower()
+
+EMAIL_BACKEND = os.environ.get('DJANGO_EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
+DEFAULT_FROM_EMAIL = os.environ.get('DJANGO_DEFAULT_FROM_EMAIL', 'orders@bluetrestle.local')
+ORDER_SUPPORT_EMAIL = os.environ.get('DJANGO_ORDER_SUPPORT_EMAIL', DEFAULT_FROM_EMAIL)

@@ -46,13 +46,17 @@ class MarketplaceFlowTests(TestCase):
             'email': 'alex@example.com',
             'address': '12 Market Street',
             'city': 'Portland',
+            'state': 'OR',
             'postal_code': '97201',
         })
         order = Order.objects.get()
         self.assertRedirects(response, reverse('marketplace:order_confirmation', args=[order.confirmation_code]))
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock, 2)
-        self.assertEqual(order.total, 50)
+        self.assertEqual(order.subtotal, Decimal('50.00'))
+        self.assertEqual(order.shipping, Decimal('0.00'))
+        self.assertEqual(order.tax, Decimal('0.00'))
+        self.assertEqual(order.total, Decimal('50.00'))
         self.assertEqual(OrderItem.objects.get(order=order).quantity, 2)
 
     def test_add_to_cart_never_exceeds_stock(self):
@@ -75,6 +79,11 @@ class MarketplaceFlowTests(TestCase):
         response = self.client.get(reverse('marketplace:home'))
         self.assertContains(response, 'src="https://example.com/mug.jpg"')
         self.assertNotContains(response, '/static/https%3A')
+
+    def test_policy_pages_are_accessible_and_linked(self):
+        for route_name in ('privacy', 'terms', 'shipping', 'returns', 'support'):
+            response = self.client.get(reverse(f'marketplace:{route_name}'))
+            self.assertEqual(response.status_code, 200)
 
     def test_category_counts_hide_empty_categories_and_sort_prices(self):
         Product.objects.create(
@@ -196,6 +205,7 @@ class StripePaymentTests(TestCase):
             'email': 'alex@example.com',
             'address': '12 Market Street',
             'city': 'Portland',
+            'state': 'OR',
             'postal_code': '97201',
         }
 

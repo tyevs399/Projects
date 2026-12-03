@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import Order, OrderItem, Product, StripeWebhookEvent
+from .notifications import send_order_receipt
 
 
 RESERVATION_MINUTES = 35
@@ -94,6 +95,7 @@ def mark_order_paid(order_code, session_id):
         order.payment_status = Order.PaymentStatus.PAID
         order.status = Order.Status.PLACED
         order.save(update_fields=['stripe_session_id', 'payment_status', 'status'])
+        send_order_receipt(order)
         return order
 
 

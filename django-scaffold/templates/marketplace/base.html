@@ -35,7 +35,7 @@
   <footer class="site-footer" id="makers">
     <div class="footer-brand"><a class="wordmark" href="{% url 'marketplace:home' %}"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><span>blue trestle</span></a><p>Practical gear for stronger accounts, safer labs, and better-built devices.</p></div>
     <div class="footer-note"><span>TEST WITH PERMISSION</span><p>Defensive security essentials.<br>For systems you own or may assess.</p></div>
-    <div class="footer-bottom"><span>© Blue Trestle 2026</span><a href="{% static 'marketplace/images/ATTRIBUTION.md' %}">Photo credits</a><span>Made for keeping.</span></div>
+    <div class="footer-bottom"><span>© Blue Trestle 2026</span><a href="{% url 'marketplace:privacy' %}">Privacy</a><a href="{% url 'marketplace:terms' %}">Terms</a><a href="{% url 'marketplace:shipping' %}">Shipping</a><a href="{% url 'marketplace:returns' %}">Returns</a><a href="{% url 'marketplace:support' %}">Support</a><a href="{% static 'marketplace/images/ATTRIBUTION.md' %}">Photo credits</a><span>Made for keeping.</span></div>
   </footer>
   <script src="{% static 'marketplace/site.js' %}" defer></script>
 </body>

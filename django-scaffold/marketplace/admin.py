@@ -19,9 +19,17 @@ class OrderItemInline(admin.TabularInline):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-	list_display = ['confirmation_code', 'customer_name', 'email', 'status', 'payment_status', 'total', 'created_at']
+	list_display = ['confirmation_code', 'customer_name', 'email', 'status', 'payment_status', 'total', 'tracking_number', 'created_at']
 	list_filter = ['status', 'payment_status', 'created_at']
-	search_fields = ['confirmation_code', 'customer_name', 'email']
+	search_fields = ['confirmation_code', 'customer_name', 'email', 'tracking_number']
+	readonly_fields = ['confirmation_code', 'customer_name', 'email', 'address', 'city', 'state', 'postal_code', 'country', 'subtotal', 'shipping', 'tax', 'total', 'stripe_session_id', 'created_at']
+	fieldsets = (
+		('Customer', {'fields': ('confirmation_code', 'customer_name', 'email')}),
+		('Delivery', {'fields': ('address', 'city', 'state', 'postal_code', 'country', 'tracking_number', 'tracking_url')}),
+		('Status', {'fields': ('status', 'payment_status', 'stock_released', 'reservation_expires_at')}),
+		('Totals', {'fields': ('subtotal', 'shipping', 'tax', 'total')}),
+		('Stripe', {'fields': ('stripe_session_id', 'created_at')}),
+	)
 	inlines = [OrderItemInline]
 
 

@@ -6,6 +6,7 @@ class CheckoutForm(forms.Form):
     email = forms.EmailField()
     address = forms.CharField(max_length=220, label='Street address')
     city = forms.CharField(max_length=100)
+    state = forms.CharField(max_length=50)
     postal_code = forms.CharField(max_length=24, label='Postal code')
 
     def __init__(self, *args, **kwargs):
