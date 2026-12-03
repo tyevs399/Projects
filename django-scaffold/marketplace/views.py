@@ -206,6 +206,7 @@ def checkout(request):
 		'items': items,
 		'total': total,
 		'stripe_enabled': stripe_is_configured(),
+		'stripe_config_error': stripe_configuration_is_partial(),
 		'cart_count': sum(item['quantity'] for item in items),
 	})
 

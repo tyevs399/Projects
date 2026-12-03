@@ -220,6 +220,8 @@ class StripePaymentTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Stripe test secret key')
+        self.assertContains(response, 'Checkout is unavailable')
+        self.assertNotContains(response, 'Place demo order')
         self.assertFalse(Order.objects.exists())
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock, 4)

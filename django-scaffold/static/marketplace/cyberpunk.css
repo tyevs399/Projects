@@ -123,6 +123,40 @@ body {
 .step-number { color: var(--lime); font-family: 'IBM Plex Mono', monospace; }
 .project-product { border-color: var(--line); }
 
+.projects-hero { padding: 48px 6.3% 42px; }
+.projects-hero h1 { margin: 0 0 12px; font-size: clamp(42px, 6vw, 68px); line-height: 1; }
+.projects-hero > p:last-child { max-width: 520px; margin: 0; line-height: 1.7; }
+.projects-list { padding: 28px 6.3% 90px; }
+.project-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.project-card { min-width: 0; padding: 16px; display: flex; flex-direction: column; border: 1px solid var(--line); background: #0e1b19; text-decoration: none; }
+.project-card-image { aspect-ratio: 16 / 10; overflow: hidden; }
+.project-card-image img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.project-card .eyebrow { margin: 18px 0 10px; }
+.project-card h2 { margin: 0 0 10px; font-size: 22px; line-height: 1.2; }
+.project-card > p:not(.eyebrow) { margin: 0 0 18px; line-height: 1.65; }
+.project-card-link { margin-top: auto; color: var(--teal); font: 10px 'IBM Plex Mono', monospace; }
+.project-card-link b { margin-left: 12px; color: var(--lime); }
+.tutorial-hero { padding: 38px 10% 42px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 7%; }
+.tutorial-copy { min-width: 0; }
+.tutorial-copy h1 { margin: 0 0 18px; font-size: clamp(38px, 5vw, 62px); line-height: 1.05; overflow-wrap: anywhere; }
+.tutorial-copy > p:last-child { margin: 0; line-height: 1.8; }
+.tutorial-image { min-width: 0; aspect-ratio: 4 / 3; overflow: hidden; }
+.tutorial-image img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.safety-note { margin: 0 10%; padding: 16px 20px; border-left: 3px solid var(--coral); background: #101b19; }
+.safety-note p { margin: 7px 0 0; line-height: 1.7; }
+.tutorial-body { padding: 32px 10% 90px; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(220px, .7fr); align-items: start; gap: 8%; }
+.tutorial-steps { min-width: 0; }
+.tutorial-steps ol { margin: 0; padding: 0; list-style: none; }
+.tutorial-steps li { padding: 18px 0; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; border-top: 1px solid var(--line); }
+.tutorial-steps li h2 { margin: 0 0 8px; font: 600 17px 'Space Grotesk', sans-serif; }
+.tutorial-steps li p { margin: 0; line-height: 1.75; overflow-wrap: anywhere; }
+.project-products { min-width: 0; padding: 20px; }
+.project-products > .eyebrow { margin-bottom: 14px; }
+.project-product { min-width: 0; padding: 12px 0; display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 10px; border-top: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 11px; }
+.project-product img { width: 58px; height: 58px; display: block; object-fit: cover; }
+.project-product span { min-width: 0; overflow-wrap: anywhere; }
+.project-product strong { white-space: nowrap; color: var(--lime); font-size: 10px; }
+
 .hero-slider { padding: 22px 6.3% 42px; overflow: hidden; }
 .hero-track { min-height: 548px; position: relative; }
 .hero-slide { min-height: 548px; position: absolute; inset: 0; display: grid; grid-template-columns: .82fr 1.18fr; gap: 5.5%; opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(24px) scale(.99); transition: opacity .55s ease, transform .65s cubic-bezier(.2, .7, .2, 1), visibility .55s; }
@@ -159,6 +193,18 @@ body {
 @media (max-width: 600px) {
   .announcement { font-size: 8px; letter-spacing: .08em; }
   .site-header { background: #040d0c; }
+  .projects-hero { padding: 36px 5% 30px; }
+  .projects-hero h1 { font-size: 44px; }
+  .projects-list { padding: 20px 5% 64px; }
+  .project-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .tutorial-hero { padding: 28px 5% 30px; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .tutorial-copy h1 { font-size: 42px; }
+  .tutorial-image { aspect-ratio: 16 / 10; }
+  .safety-note { margin: 0 5%; }
+  .tutorial-body { padding: 26px 5% 64px; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .project-products { padding: 16px; }
+  .project-product { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 9px; }
+  .project-product img { width: 52px; height: 52px; }
   .hero-slider { padding: 18px 5% 30px; }
   .hero-track { min-height: 0; }
   .hero-slide { min-height: 0; grid-template-columns: 1fr; gap: 22px; }
