@@ -1,13 +1,27 @@
 from decimal import Decimal
 
+import stripe
 from django.contrib import messages
+from django.conf import settings
 from django.db.models import Count, Q
 from django.db import transaction
+from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from .forms import CheckoutForm
 from .models import Order, OrderItem, Product, ProjectTutorial
+from .payments import (
+	create_checkout_session,
+	mark_order_paid,
+	record_webhook_event,
+	reservation_expiry,
+	release_order_stock,
+	stripe_client,
+	stripe_configuration_is_partial,
+	stripe_is_configured,
+)
 
 
 def _cart_items(request):
@@ -136,40 +150,122 @@ def checkout(request):
 	if not items:
 		messages.info(request, 'Your bag is empty. Find something made with care.')
 		return redirect('marketplace:home')
+	if request.GET.get('cancelled'):
+		messages.info(request, 'Payment was not completed. Your bag is ready to try again.')
 	form = CheckoutForm(request.POST or None)
 	if request.method == 'POST' and form.is_valid():
-		with transaction.atomic():
-			products = {p.id: p for p in Product.objects.select_for_update().filter(
-				id__in=[item['product'].id for item in items]
-			)}
-			for item in items:
-				product = products[item['product'].id]
-				if item['quantity'] > product.stock:
-					form.add_error(None, f'{product.name} no longer has enough stock. Please update your bag.')
-					break
-			else:
-				order = Order.objects.create(**form.cleaned_data, total=total)
+		stripe_ready = stripe_is_configured()
+		if stripe_configuration_is_partial():
+			form.add_error(None, 'Configure both Stripe secret and webhook keys, or unset both to use the unpaid demo checkout.')
+		else:
+			order = None
+			with transaction.atomic():
+				products = {p.id: p for p in Product.objects.select_for_update().filter(
+					id__in=[item['product'].id for item in items]
+				).order_by('id')}
 				for item in items:
 					product = products[item['product'].id]
-					OrderItem.objects.create(
-						order=order,
-						product=product,
-						product_name=product.name,
-						unit_price=product.price,
-						quantity=item['quantity'],
+					if item['quantity'] > product.stock:
+						form.add_error(None, f'{product.name} no longer has enough stock. Please update your bag.')
+						break
+				else:
+					order = Order.objects.create(
+						**form.cleaned_data,
+						total=total,
+						status=Order.Status.PENDING if stripe_ready else Order.Status.PLACED,
+						payment_status=Order.PaymentStatus.PENDING if stripe_ready else Order.PaymentStatus.DEMO,
+						reservation_expires_at=reservation_expiry() if stripe_ready else None,
 					)
-					product.stock -= item['quantity']
-					product.save(update_fields=['stock'])
+					for item in items:
+						product = products[item['product'].id]
+						OrderItem.objects.create(
+							order=order,
+							product=product,
+							product_name=product.name,
+							unit_price=product.price,
+							quantity=item['quantity'],
+						)
+						product.stock -= item['quantity']
+						product.save(update_fields=['stock'])
+			if order and stripe_ready:
+				try:
+					session = create_checkout_session(request, order, items)
+					order.stripe_session_id = session.id
+					order.save(update_fields=['stripe_session_id'])
+				except (stripe.StripeError, ValueError, RuntimeError):
+					release_order_stock(order.pk)
+					form.add_error(None, 'Stripe checkout could not be started. Your reserved stock has been released; please try again.')
+				else:
+					return redirect(session.url)
+			elif order:
 				request.session['cart'] = {}
 				return redirect('marketplace:order_confirmation', code=order.confirmation_code)
 	return render(request, 'marketplace/checkout.html', {
 		'form': form,
 		'items': items,
 		'total': total,
+		'stripe_enabled': stripe_is_configured(),
 		'cart_count': sum(item['quantity'] for item in items),
 	})
 
 
 def order_confirmation(request, code):
 	order = get_object_or_404(Order.objects.prefetch_related('items'), confirmation_code=code)
+	session_id = request.GET.get('session_id', '')
+	if session_id and stripe_is_configured() and session_id == order.stripe_session_id:
+		try:
+			session = stripe_client().v1.checkout.sessions.retrieve(session_id)
+			if session.status == 'complete' and session.payment_status == 'paid':
+				mark_order_paid(order.confirmation_code, session.id)
+				request.session['cart'] = {}
+		except stripe.StripeError:
+			messages.warning(request, 'We could not verify the payment yet. This page will show the latest status when refreshed.')
+	order.refresh_from_db()
 	return render(request, 'marketplace/order_confirmation.html', {'order': order, 'cart_count': 0})
+
+
+def checkout_cancel(request, code):
+	order = get_object_or_404(Order, confirmation_code=code)
+	if order.payment_status == Order.PaymentStatus.PAID:
+		return redirect('marketplace:order_confirmation', code=order.confirmation_code)
+	if order.payment_status == Order.PaymentStatus.PENDING and order.stripe_session_id:
+		try:
+			client = stripe_client()
+			session = client.v1.checkout.sessions.retrieve(order.stripe_session_id)
+			if session.status == 'open':
+				session = client.v1.checkout.sessions.expire(order.stripe_session_id)
+			if session.status == 'expired':
+				release_order_stock(order.pk)
+				cart_data = request.session.get('cart', {})
+				for item in order.items.all():
+					key = str(item.product_id)
+					cart_data[key] = cart_data.get(key, 0) + item.quantity
+				request.session['cart'] = cart_data
+				messages.info(request, 'Payment was cancelled. Your items are back in your bag.')
+			done = session.status == 'complete' and session.payment_status == 'paid'
+			if done:
+				mark_order_paid(order.confirmation_code, session.id)
+				return redirect('marketplace:order_confirmation', code=order.confirmation_code)
+		except stripe.StripeError:
+			messages.error(request, 'We could not confirm cancellation with Stripe. Your items remain reserved until the session expires.')
+	return redirect('marketplace:checkout')
+
+
+@csrf_exempt
+@require_POST
+def stripe_webhook(request):
+	if not stripe_is_configured():
+		return HttpResponse(status=503)
+	try:
+		event = stripe.Webhook.construct_event(
+			request.body,
+			request.headers.get('Stripe-Signature', ''),
+			settings.STRIPE_WEBHOOK_SECRET,
+		)
+	except (ValueError, stripe.SignatureVerificationError):
+		return HttpResponseBadRequest('Invalid Stripe webhook signature or payload.')
+	try:
+		record_webhook_event(event)
+	except (KeyError, ValueError):
+		return HttpResponseBadRequest('Malformed Stripe event.')
+	return HttpResponse(status=200)

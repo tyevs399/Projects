@@ -49,7 +49,7 @@ def create_checkout_session(request, order, items):
     success_url = request.build_absolute_uri(
         f'/orders/{order.confirmation_code}/?session_id={{CHECKOUT_SESSION_ID}}'
     )
-    cancel_url = request.build_absolute_uri('/checkout/?cancelled=1')
+    cancel_url = request.build_absolute_uri(f'/checkout/cancel/{order.confirmation_code}/')
     return client.v1.checkout.sessions.create({
         'mode': 'payment',
         'payment_method_types': ['card'],
