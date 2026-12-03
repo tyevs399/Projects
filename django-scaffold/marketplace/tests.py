@@ -1,3 +1,7 @@
+import hashlib
+import hmac
+import json
+import time
 from datetime import timedelta
 from io import StringIO
 from decimal import Decimal
@@ -65,6 +69,11 @@ class MarketplaceFlowTests(TestCase):
         self.assertContains(cart, 'src="/static/marketplace/images/test-board.jpg"')
         self.assertContains(cart, 'href="/static/marketplace/site.css"')
 
+    def test_external_product_image_urls_are_not_rewritten_as_static(self):
+        response = self.client.get(reverse('marketplace:home'))
+        self.assertContains(response, 'src="https://example.com/mug.jpg"')
+        self.assertNotContains(response, '/static/https%3A')
+
     def test_category_counts_hide_empty_categories_and_sort_prices(self):
         Product.objects.create(
             name='Network tester', slug='network-tester', maker='Linecheck',
@@ -115,6 +124,17 @@ class MarketplaceFlowTests(TestCase):
         self.assertIn(ProjectTutorial, admin.site._registry)
 
     def test_seed_command_preserves_inventory_and_supplies_drone_prerequisites(self):
+        legacy_board = Product.objects.create(
+            name='Legacy ESP32-S3 board',
+            slug='esp32-s3-iot-lab-board',
+            maker='Legacy supplier',
+            category=Product.Category.IOT,
+            description='Existing catalog entry.',
+            price='24.00',
+            image_url='https://images.example.com/board.jpg',
+            image_alt='Old remote product image',
+            stock=3,
+        )
         board, _ = Product.objects.update_or_create(
             slug='esp32-dev-board',
             defaults={
@@ -132,9 +152,15 @@ class MarketplaceFlowTests(TestCase):
         board.refresh_from_db()
         self.assertEqual(board.stock, 1)
         self.assertEqual(board.price, Decimal('19.99'))
+        legacy_board.refresh_from_db()
+        self.assertEqual(legacy_board.stock, 3)
+        self.assertEqual(legacy_board.image_url, 'marketplace/images/esp32-dev-board.jpg')
+        self.assertIn('Representative', legacy_board.image_alt)
         drone_project = ProjectTutorial.objects.get(slug='esp32-microdrone-telemetry-add-on')
         self.assertIn('not a complete drone kit', drone_project.introduction)
         self.assertIn('flight controller', drone_project.steps[0]['body'])
+        solder_wire = Product.objects.get(slug='lead-free-solder-wire')
+        self.assertIn('supplied item is solder wire', solder_wire.image_alt)
 
 
 class StripePaymentTests(TestCase):
@@ -308,6 +334,58 @@ class StripePaymentTests(TestCase):
         self.assertEqual(order.status, Order.Status.CANCELLED)
         self.assertTrue(order.stock_released)
         self.assertEqual(self.product.stock, 4)
+
+    @override_settings(STRIPE_SECRET_KEY='sk_test_example', STRIPE_WEBHOOK_SECRET='whsec_example')
+    def test_signed_webhook_endpoint_marks_paid_and_handles_retries(self):
+        order = self.create_pending_order()
+        event = {
+            'id': 'evt_signed_paid',
+            'object': 'event',
+            'type': 'checkout.session.completed',
+            'data': {'object': self.checkout_session(order)},
+        }
+        payload = json.dumps(event, separators=(',', ':')).encode()
+        timestamp = int(time.time())
+        signed_payload = f'{timestamp}.'.encode() + payload
+        signature = hmac.new(b'whsec_example', signed_payload, hashlib.sha256).hexdigest()
+
+        for _ in range(2):
+            response = self.client.post(
+                reverse('marketplace:stripe_webhook'),
+                data=payload,
+                content_type='application/json',
+                HTTP_STRIPE_SIGNATURE=f't={timestamp},v1={signature}',
+            )
+            self.assertEqual(response.status_code, 200)
+
+        order.refresh_from_db()
+        self.assertEqual(order.payment_status, Order.PaymentStatus.PAID)
+
+    @override_settings(STRIPE_SECRET_KEY='sk_test_example', STRIPE_WEBHOOK_SECRET='whsec_example')
+    @patch('marketplace.views.stripe_client')
+    def test_cancelled_checkout_releases_reservation_and_restores_cart(self, get_client):
+        order = self.create_pending_order()
+        sessions = SimpleNamespace(
+            retrieve=Mock(return_value=SimpleNamespace(
+                status='expired',
+                payment_status='unpaid',
+                id='cs_test_order',
+            )),
+        )
+        get_client.return_value = SimpleNamespace(
+            v1=SimpleNamespace(checkout=SimpleNamespace(sessions=sessions))
+        )
+
+        response = self.client.get(
+            reverse('marketplace:checkout_cancel', args=[order.confirmation_code])
+        )
+
+        order.refresh_from_db()
+        self.product.refresh_from_db()
+        self.assertRedirects(response, reverse('marketplace:checkout'))
+        self.assertEqual(order.payment_status, Order.PaymentStatus.FAILED)
+        self.assertEqual(self.product.stock, 4)
+        self.assertEqual(self.client.session['cart'], {str(self.product.id): 1})
 
     @override_settings(STRIPE_SECRET_KEY='sk_test_example', STRIPE_WEBHOOK_SECRET='whsec_example')
     def test_invalid_webhook_signature_is_rejected(self):
