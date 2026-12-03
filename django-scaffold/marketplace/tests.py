@@ -37,6 +37,7 @@ class MarketplaceFlowTests(TestCase):
         self.assertContains(response, 'Test mug')
         self.assertContains(response, 'Test studio')
 
+    @override_settings(DEBUG=True, STRIPE_SECRET_KEY='', STRIPE_WEBHOOK_SECRET='')
     def test_checkout_records_order_and_decrements_stock(self):
         self.client.post(reverse('marketplace:add_to_cart', args=[self.product.id]), {'quantity': 2})
         response = self.client.post(reverse('marketplace:checkout'), {
@@ -245,6 +246,17 @@ class StripePaymentTests(TestCase):
         self.assertEqual(self.product.stock, 3)
         self.assertEqual(self.client.session['cart'], {str(self.product.id): 1})
         create_session.assert_called_once()
+
+    @override_settings(DEBUG=False, STRIPE_SECRET_KEY='', STRIPE_WEBHOOK_SECRET='')
+    def test_missing_stripe_keys_disable_checkout_in_production_mode(self):
+        self.client.post(reverse('marketplace:add_to_cart', args=[self.product.id]), {'quantity': 1})
+
+        response = self.client.post(reverse('marketplace:checkout'), self.checkout_data())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Checkout is unavailable')
+        self.assertNotContains(response, 'Place demo order')
+        self.assertFalse(Order.objects.exists())
 
     @override_settings(STRIPE_SECRET_KEY='sk_live_not_allowed', STRIPE_WEBHOOK_SECRET='whsec_example')
     def test_live_stripe_key_is_rejected_without_creating_order(self):

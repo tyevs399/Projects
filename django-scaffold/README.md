@@ -44,6 +44,8 @@ From the project directory:
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
+export DJANGO_DEBUG=1
+export DJANGO_SECRET_KEY='replace-with-a-long-random-local-development-value'
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py seed_marketplace
 .venv/bin/python manage.py runserver
@@ -55,7 +57,7 @@ Open <http://127.0.0.1:8000/>. Create a local admin account with:
 .venv/bin/python manage.py createsuperuser
 ```
 
-The local database is SQLite at `db.sqlite3`. Static images are stored in `static/marketplace/images/`; their credits and licenses are listed in [`static/marketplace/images/ATTRIBUTION.md`](static/marketplace/images/ATTRIBUTION.md). Google Fonts are requested from Google Fonts; storefront product images are served locally.
+The local database is SQLite at `db.sqlite3`. Production mode rejects SQLite; configure `DJANGO_DATABASE_ENGINE` and the matching `DJANGO_DATABASE_*` environment values for a supported row-locking database. Static images are stored in `static/marketplace/images/`; their credits and licenses are listed in [`static/marketplace/images/ATTRIBUTION.md`](static/marketplace/images/ATTRIBUTION.md). Google Fonts are requested from Google Fonts; storefront product images are served locally.
 
 ### Seed data
 

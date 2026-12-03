@@ -19,9 +19,19 @@ def stripe_is_configured():
     )
 
 
+def demo_checkout_is_available():
+    return (
+        settings.DEBUG
+        and not settings.STRIPE_SECRET_KEY
+        and not settings.STRIPE_WEBHOOK_SECRET
+    )
+
+
 def stripe_configuration_is_partial():
     has_configuration = bool(settings.STRIPE_SECRET_KEY or settings.STRIPE_WEBHOOK_SECRET)
-    return has_configuration and not stripe_is_configured()
+    return (has_configuration and not stripe_is_configured()) or (
+        not has_configuration and not demo_checkout_is_available()
+    )
 
 
 def stripe_client():

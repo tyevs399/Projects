@@ -14,6 +14,7 @@ from .forms import CheckoutForm
 from .models import Order, OrderItem, Product, ProjectTutorial
 from .payments import (
 	create_checkout_session,
+	demo_checkout_is_available,
 	mark_order_paid,
 	record_webhook_event,
 	reservation_expiry,
@@ -156,8 +157,11 @@ def checkout(request):
 	form = CheckoutForm(request.POST or None)
 	if request.method == 'POST' and form.is_valid():
 		stripe_ready = stripe_is_configured()
+		demo_ready = demo_checkout_is_available()
 		if stripe_configuration_is_partial():
-			form.add_error(None, 'Configure a Stripe test secret key and webhook signing secret, or unset both to use the unpaid demo checkout.')
+			form.add_error(None, 'Checkout is unavailable. Configure a Stripe test secret key and webhook signing secret.')
+		elif not stripe_ready and not demo_ready:
+			form.add_error(None, 'Checkout is unavailable. Stripe test configuration or development demo mode is required.')
 		else:
 			order = None
 			with transaction.atomic():
@@ -206,6 +210,7 @@ def checkout(request):
 		'items': items,
 		'total': total,
 		'stripe_enabled': stripe_is_configured(),
+		'demo_enabled': demo_checkout_is_available(),
 		'stripe_config_error': stripe_configuration_is_partial(),
 		'cart_count': sum(item['quantity'] for item in items),
 	})
