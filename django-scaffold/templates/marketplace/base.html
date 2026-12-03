@@ -1,0 +1,42 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07110f">
+  <title>{% block title %}Blue Trestle | Security lab supply{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'marketplace/site.css' %}">
+  <link rel="stylesheet" href="{% static 'marketplace/cyberpunk.css' %}">
+</head>
+<body>
+  <div class="announcement">Security keys, diagnostic tools, and bench gear for responsible builders.</div>
+  <header class="site-header">
+    <a class="wordmark" href="{% url 'marketplace:home' %}" aria-label="Blue Trestle home">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>blue trestle</span>
+    </a>
+    <form class="search" action="{% url 'marketplace:home' %}" method="get">
+      <label class="visually-hidden" for="site-search">Search makers and goods</label>
+      <input id="site-search" type="search" name="q" placeholder="Search" value="{{ search_query|default:'' }}">
+      <button type="submit" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.4"></circle><path d="m16 16 4 4"></path></svg></button>
+    </form>
+    <nav class="header-links" aria-label="Main navigation">
+      <a href="{% url 'marketplace:project_list' %}">Projects</a>
+      <a href="{% url 'marketplace:home' %}#makers">Our approach</a>
+      <a class="bag-link" href="{% url 'marketplace:cart' %}">Bag <span>{{ cart_count|default:0 }}</span></a>
+    </nav>
+  </header>
+  {% if messages %}<div class="messages">{% for message in messages %}<p class="message">{{ message }}</p>{% endfor %}</div>{% endif %}
+  <main>{% block content %}{% endblock %}</main>
+  <footer class="site-footer" id="makers">
+    <div class="footer-brand"><a class="wordmark" href="{% url 'marketplace:home' %}"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><span>blue trestle</span></a><p>Practical gear for stronger accounts, safer labs, and better-built devices.</p></div>
+    <div class="footer-note"><span>TEST WITH PERMISSION</span><p>Defensive security essentials.<br>For systems you own or may assess.</p></div>
+    <div class="footer-bottom"><span>© Blue Trestle 2026</span><a href="{% static 'marketplace/images/ATTRIBUTION.md' %}">Photo credits</a><span>Made for keeping.</span></div>
+  </footer>
+  <script src="{% static 'marketplace/site.js' %}" defer></script>
+</body>
+</html>

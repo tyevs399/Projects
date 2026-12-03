@@ -1,0 +1,7 @@
+{% extends 'marketplace/base.html' %}
+{% load static %}
+{% block title %}DIY Projects | Blue Trestle{% endblock %}
+{% block content %}
+<section class="projects-hero"><p class="eyebrow">The Blue Trestle workbench</p><h1>Learn by <em>building.</em></h1><p>Step-by-step projects for your own devices, accounts, and lab.</p></section>
+<section class="projects-list"><div class="project-grid">{% for project in projects %}<a class="project-card" href="{% url 'marketplace:project_detail' project.slug %}"><div class="project-card-image"><img src="{% static project.image_path %}" alt="{{ project.title }}" loading="lazy"></div><p class="eyebrow">{{ project.get_difficulty_display }} <span class="eyebrow-dot"></span> {{ project.duration_minutes }} min</p><h2>{{ project.title }}</h2><p>{{ project.summary }}</p><span class="project-card-link">View build <b>↗</b></span></a>{% empty %}<p>No projects published yet.</p>{% endfor %}</div></section>
+{% endblock %}

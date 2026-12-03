@@ -1,0 +1,92 @@
+{% extends 'marketplace/base.html' %}
+{% load static %}
+{% block title %}Blue Trestle | Cybersecurity and authorized lab supply{% endblock %}
+{% block content %}
+<section class="hero-slider" aria-label="Featured Blue Trestle collections" aria-roledescription="carousel" data-slider tabindex="0">
+  <div class="hero-track">
+    <article class="hero-slide is-active" data-slide role="group" aria-roledescription="slide" aria-label="1 of 3" aria-hidden="false">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> Security lab supply / 01</p>
+        <h1>Build safer.<br>Test with <em>care.</em></h1>
+        <p class="hero-description">Security keys, network diagnostics, IoT boards, and bench essentials for defenders and authorized testers.</p>
+        <a class="button button-dark" href="#the-market">Explore the catalog <span aria-hidden="true">↘</span></a>
+        <div class="hero-footnote"><span>01 — 03</span><span>For systems you own or may assess</span></div>
+      </div>
+      <div class="hero-image-wrap"><img class="hero-image" src="{% static 'marketplace/images/electronics-workbench.jpg' %}" alt="Electronics hobbyist workbench with tools and test equipment"><span class="hero-stamp"><span>AUTHORIZED<br>LAB GEAR</span><b>BT</b></span><span class="hero-caption">Tools for safer systems <span>↗</span></span></div>
+    </article>
+    <article class="hero-slide" data-slide role="group" aria-roledescription="slide" aria-label="2 of 3" aria-hidden="true" inert>
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> Embedded lab / 02</p>
+        <h1>Prototype<br>with <em>purpose.</em></h1>
+        <p class="hero-description">ESP32 boards and bench-ready parts for learning how connected devices work in a lab you control.</p>
+        <a class="button button-dark" href="{% url 'marketplace:home' %}?category=iot#the-market">Explore ESP32 boards <span aria-hidden="true">↘</span></a>
+        <div class="hero-footnote"><span>02 — 03</span><span>Small boards. Real experiments.</span></div>
+      </div>
+      <div class="hero-image-wrap"><img class="hero-image" src="{% static 'marketplace/images/esp32-dev-board.jpg' %}" alt="ESP32 development board photographed from above"><span class="hero-stamp"><span>BUILD<br>IN YOUR LAB</span><b>BT</b></span><span class="hero-caption">Start with the hardware <span>↗</span></span></div>
+    </article>
+    <article class="hero-slide" data-slide role="group" aria-roledescription="slide" aria-label="3 of 3" aria-hidden="true" inert>
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> Account protection / 03</p>
+        <h1>Your keys.<br>Your <em>access.</em></h1>
+        <p class="hero-description">FIDO security keys make a strong second factor tangible. Check service and connector support before you choose.</p>
+        <a class="button button-dark" href="{% url 'marketplace:home' %}?category=auth#the-market">Shop security keys <span aria-hidden="true">↘</span></a>
+        <div class="hero-footnote"><span>03 — 03</span><span>Hardware-backed sign-in essentials</span></div>
+      </div>
+      <div class="hero-image-wrap"><img class="hero-image" src="{% static 'marketplace/images/fido2-security-key.png' %}" alt="FIDO2-capable USB hardware security key"><span class="hero-stamp"><span>PHISHING<br>RESISTANT</span><b>BT</b></span><span class="hero-caption">Protect the sign-in <span>↗</span></span></div>
+    </article>
+  </div>
+  <div class="slider-controls">
+    <div class="slider-readout" aria-live="polite" aria-atomic="true"><span class="slider-count" data-slide-count>01 / 03</span><span class="slider-progress" aria-hidden="true"><span data-progress></span></span><span class="slider-label" data-slide-label>DEFENSIVE SECURITY</span></div>
+    <div class="slider-buttons" aria-label="Slide controls">
+      <button type="button" class="slider-arrow" data-previous aria-label="Previous slide">←</button>
+      <button type="button" class="slider-toggle" data-toggle aria-label="Pause automatic slide rotation">Ⅱ</button>
+      <button type="button" class="slider-arrow" data-next aria-label="Next slide">→</button>
+      <div class="slider-dots" role="group" aria-label="Choose a featured collection">
+        <button type="button" data-dot="0" aria-label="Show defensive security slide" aria-current="true">01</button>
+        <button type="button" data-dot="1" aria-label="Show ESP32 lab slide" aria-current="false">02</button>
+        <button type="button" data-dot="2" aria-label="Show account protection slide" aria-current="false">03</button>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="market-section" id="the-market">
+  <div class="section-heading">
+    <div><p class="eyebrow">For the defensive workbench</p><h2>Better security starts <em>here.</em></h2></div>
+    <p>Protect accounts.<br>Diagnose your own network.</p>
+  </div>
+  <nav class="category-nav" aria-label="Product categories">
+    <a class="{% if not active_category %}active{% endif %}" href="{% url 'marketplace:home' %}?{% if search_query %}q={{ search_query|urlencode }}&amp;{% endif %}sort={{ active_sort }}#the-market">Everything <span class="category-count">{{ result_count }}</span></a>
+    {% for category in categories %}<a class="{% if active_category == category.value %}active{% endif %}" href="?category={{ category.value }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}&amp;sort={{ active_sort }}#the-market">{{ category.label }} <span class="category-count">{{ category.count }}</span></a>{% endfor %}
+  </nav>
+  <div class="catalog-toolbar">
+    <p class="results-label">{{ result_count }} result{{ result_count|pluralize }}{% if search_query %} for “{{ search_query }}”{% endif %}{% if active_category %} in {{ active_category }}{% endif %}</p>
+    <form class="sort-form" action="{% url 'marketplace:home' %}" method="get">
+      {% if active_category %}<input type="hidden" name="category" value="{{ active_category }}">{% endif %}
+      {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
+      <label for="catalog-sort">Sort</label>
+      <select id="catalog-sort" name="sort">
+        <option value="featured" {% if active_sort == 'featured' %}selected{% endif %}>Featured</option>
+        <option value="price_asc" {% if active_sort == 'price_asc' %}selected{% endif %}>Price: low to high</option>
+        <option value="price_desc" {% if active_sort == 'price_desc' %}selected{% endif %}>Price: high to low</option>
+        <option value="newest" {% if active_sort == 'newest' %}selected{% endif %}>Newest</option>
+      </select>
+      <button type="submit">Apply</button>
+    </form>
+    {% if active_category or search_query %}<a class="clear-filters" href="{% url 'marketplace:home' %}?sort={{ active_sort }}#the-market">Clear filters</a>{% endif %}
+  </div>
+  <div class="product-grid">
+    {% for product in products %}
+    <article class="product-card">
+      <a class="product-image" href="{{ product.get_absolute_url }}"><img src="{% static product.image_url %}" alt="{{ product.image_alt }}" loading="lazy"><span class="image-index">0{{ forloop.counter }}</span></a>
+      <div class="product-meta"><a class="product-name" href="{{ product.get_absolute_url }}">{{ product.name }}</a><span class="price">${{ product.price }}</span></div>
+      <p class="maker-line">From <span>{{ product.maker }}</span></p>
+      <form method="post" action="{% url 'marketplace:add_to_cart' product.id %}">{% csrf_token %}<button class="quick-add" type="submit" aria-label="Add {{ product.name }} to bag"><span>+</span> Add to bag</button></form>
+    </article>
+    {% empty %}<p class="empty-state">No parts found. Try a different search or category.</p>{% endfor %}
+  </div>
+</section>
+<section class="maker-band">
+  <div class="maker-image"><img src="{% static 'marketplace/images/soldering-station.jpg' %}" alt="DIY electronics soldering station" loading="lazy"></div>
+  <div class="maker-copy"><p class="eyebrow">Responsible testing, by design</p><h2>Know the scope.<br>Protect the <em>work.</em></h2><p>Our catalog is built for account protection, equipment diagnostics, and isolated IoT labs. Only test devices and networks you own or have explicit permission to assess.</p><a class="text-link" href="#the-market">Shop defensive essentials <span>↗</span></a></div>
+</section>
+{% endblock %}

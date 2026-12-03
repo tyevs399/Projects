@@ -1,0 +1,5 @@
+{% extends 'marketplace/base.html' %}
+{% block title %}Order placed | Blue Trestle{% endblock %}
+{% block content %}
+<section class="confirmation-page"><div class="confirmation-mark">BT</div><p class="eyebrow">A good thing is on its way</p><h1>Thank you,<br>{{ order.customer_name|default:'friend' }}.</h1><p class="confirmation-copy">Your order is in the hands of our little marketplace. Each maker will take it from here.</p><div class="confirmation-details"><span>ORDER REFERENCE</span><strong>{{ order.confirmation_code }}</strong><span>ORDER TOTAL</span><strong>${{ order.total }}</strong></div><p class="checkout-disclaimer">This demo has recorded the order but has not collected payment. The maker will coordinate delivery separately.</p><a class="button button-dark" href="{% url 'marketplace:home' %}">Back to the market <span>↗</span></a></section>
+{% endblock %}
