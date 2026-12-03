@@ -124,6 +124,13 @@ class MarketplaceFlowTests(TestCase):
         self.assertIn(ProjectTutorial, admin.site._registry)
 
     def test_seed_command_preserves_inventory_and_supplies_drone_prerequisites(self):
+        ProjectTutorial.objects.create(
+            title='Old drone demo',
+            slug='prop-guarded-esp32-telemetry-microdrone',
+            summary='Old title.',
+            introduction='Old tutorial.',
+            image_path='marketplace/images/esp32-dev-board.jpg',
+        )
         legacy_board = Product.objects.create(
             name='Legacy ESP32-S3 board',
             slug='esp32-s3-iot-lab-board',
@@ -159,6 +166,7 @@ class MarketplaceFlowTests(TestCase):
         drone_project = ProjectTutorial.objects.get(slug='esp32-microdrone-telemetry-add-on')
         self.assertIn('not a complete drone kit', drone_project.introduction)
         self.assertIn('flight controller', drone_project.steps[0]['body'])
+        self.assertFalse(ProjectTutorial.objects.filter(slug='prop-guarded-esp32-telemetry-microdrone').exists())
         solder_wire = Product.objects.get(slug='lead-free-solder-wire')
         self.assertIn('supplied item is solder wire', solder_wire.image_alt)
 

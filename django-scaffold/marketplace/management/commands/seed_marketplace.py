@@ -10,7 +10,8 @@ RETIRED_DEMO_SLUGS = [
     'esp32-devkitc-v4', 'esp32-s3-dev-board', 'esp32-c3-mini-board',
     'temperature-controlled-soldering-station', 'fine-point-soldering-iron',
     'lead-free-solder-wire', 'esd-safe-silicone-work-mat', 'esp32-soldering-starter-kit',
-    'usb-c-data-blocker',
+    'usb-c-data-blocker', 'esp32-s3-iot-lab-board', 'fido2-usb-a-security-key',
+    'fido2-usb-c-security-key',
 ]
 
 PRODUCTS = [
@@ -166,6 +167,8 @@ class Command(BaseCommand):
             legacy_drone.products.set([
                 products[slug] for slug in drone_defaults['product_slugs']
             ])
+        elif legacy_drone:
+            legacy_drone.delete()
         for tutorial_data in tutorials:
             product_slugs = tutorial_data.pop('product_slugs')
             tutorial, created = ProjectTutorial.objects.get_or_create(
