@@ -2,16 +2,16 @@ from datetime import timedelta
 from io import StringIO
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.contrib import admin
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from .models import Order, OrderItem, Product, ProjectTutorial
-from .payments import record_webhook_event, reconcile_expired_reservations
+from .payments import create_checkout_session, record_webhook_event, reconcile_expired_reservations
 
 
 class MarketplaceFlowTests(TestCase):
@@ -223,6 +223,29 @@ class StripePaymentTests(TestCase):
         self.assertFalse(Order.objects.exists())
         self.product.refresh_from_db()
         self.assertEqual(self.product.stock, 4)
+
+    @override_settings(STRIPE_SECRET_KEY='sk_test_example', STRIPE_CURRENCY='usd')
+    @patch('marketplace.payments.stripe_client')
+    def test_stripe_session_expiry_meets_provider_minimum(self, get_client):
+        order = self.create_pending_order()
+        order.reservation_expires_at = timezone.now() + timedelta(minutes=30)
+        order.save(update_fields=['reservation_expires_at'])
+        sessions = SimpleNamespace(create=Mock(return_value=SimpleNamespace(id='cs_test_order')))
+        get_client.return_value = SimpleNamespace(
+            v1=SimpleNamespace(checkout=SimpleNamespace(sessions=sessions))
+        )
+        before_create = timezone.now()
+
+        create_checkout_session(
+            RequestFactory().get('/checkout/'),
+            order,
+            [{'product': self.product, 'quantity': 1}],
+        )
+
+        expires_at = sessions.create.call_args.args[0]['expires_at']
+        self.assertGreaterEqual(expires_at, int((before_create + timedelta(minutes=30)).timestamp()))
+        order.refresh_from_db()
+        self.assertGreaterEqual(order.reservation_expires_at, before_create + timedelta(minutes=30))
 
     @override_settings(STRIPE_SECRET_KEY='sk_test_example', STRIPE_WEBHOOK_SECRET='whsec_example')
     @patch('marketplace.views.create_checkout_session', side_effect=ValueError('session unavailable'))
