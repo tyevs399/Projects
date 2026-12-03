@@ -1,5 +1,5 @@
 {% extends 'marketplace/base.html' %}
-{% load static %}
+{% load static marketplace_assets %}
 {% block title %}Blue Trestle | Cybersecurity and authorized lab supply{% endblock %}
 {% block content %}
 <section class="hero-slider" aria-label="Featured Blue Trestle collections" aria-roledescription="carousel" data-slider tabindex="0">
@@ -77,7 +77,7 @@
   <div class="product-grid">
     {% for product in products %}
     <article class="product-card">
-      <a class="product-image" href="{{ product.get_absolute_url }}"><img src="{% static product.image_url %}" alt="{{ product.image_alt }}" loading="lazy"><span class="image-index">0{{ forloop.counter }}</span></a>
+      <a class="product-image" href="{{ product.get_absolute_url }}"><img src="{{ product.image_url|image_src }}" alt="{{ product.image_alt }}" loading="lazy"><span class="image-index">0{{ forloop.counter }}</span></a>
       <div class="product-meta"><a class="product-name" href="{{ product.get_absolute_url }}">{{ product.name }}</a><span class="price">${{ product.price }}</span></div>
       <p class="maker-line">From <span>{{ product.maker }}</span></p>
       <form method="post" action="{% url 'marketplace:add_to_cart' product.id %}">{% csrf_token %}<button class="quick-add" type="submit" aria-label="Add {{ product.name }} to bag"><span>+</span> Add to bag</button></form>

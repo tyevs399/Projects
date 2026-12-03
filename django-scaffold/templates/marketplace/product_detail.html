@@ -1,10 +1,10 @@
 {% extends 'marketplace/base.html' %}
-{% load static %}
+{% load static marketplace_assets %}
 {% block title %}{{ product.name }} | Blue Trestle{% endblock %}
 {% block content %}
 <div class="breadcrumbs"><a href="{% url 'marketplace:home' %}">The market</a><span>/</span><span>{{ product.name }}</span></div>
 <section class="detail-layout">
-  <div class="detail-image"><img src="{% static product.image_url %}" alt="{{ product.image_alt }}"></div>
+  <div class="detail-image"><img src="{{ product.image_url|image_src }}" alt="{{ product.image_alt }}"></div>
   <div class="detail-copy"><p class="eyebrow">{{ product.get_category_display }} <span class="eyebrow-dot"></span> From {{ product.maker }}</p><h1>{{ product.name }}</h1><p class="detail-price">${{ product.price }}</p><p class="detail-description">{{ product.description }}</p><p class="stock-note">{% if product.stock %}<span class="stock-dot"></span>{{ product.stock }} in stock{% else %}Currently out of stock{% endif %}</p>
   {% if product.stock %}<form class="detail-add" method="post" action="{% url 'marketplace:add_to_cart' product.id %}">{% csrf_token %}<label for="quantity">Qty</label><input id="quantity" name="quantity" type="number" min="1" max="{{ product.stock }}" value="1"><button class="button button-dark" type="submit">Add to bag <span aria-hidden="true">↗</span></button></form>{% endif %}
   <div class="detail-note"><span>CHECK DEVICE AND PORT COMPATIBILITY</span><span>USE ONLY ON SYSTEMS YOU OWN OR MAY TEST</span><span>FOLLOW SAFE BENCH PRACTICES</span></div></div>
