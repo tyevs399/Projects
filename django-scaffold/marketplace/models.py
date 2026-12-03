@@ -60,7 +60,7 @@ class Order(models.Model):
 	address = models.CharField(max_length=220)
 	city = models.CharField(max_length=100)
 	postal_code = models.CharField(max_length=24)
-	state = models.CharField(max_length=50, blank=True)
+	state = models.CharField(max_length=50)
 	country = models.CharField(max_length=2, default='US')
 	status = models.CharField(max_length=12, choices=Status.choices, default=Status.PLACED)
 	payment_status = models.CharField(max_length=10, choices=PaymentStatus.choices, default=PaymentStatus.DEMO)

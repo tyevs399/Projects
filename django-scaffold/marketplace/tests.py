@@ -107,6 +107,20 @@ class MarketplaceFlowTests(TestCase):
         self.assertContains(response, 'Network diagnostics')
         self.assertNotContains(response, 'Privacy accessories')
 
+    def test_checkout_rejects_incomplete_address(self):
+        self.client.post(reverse('marketplace:add_to_cart', args=[self.product.id]), {'quantity': 1})
+        data = {
+            'customer_name': 'Alex Example',
+            'email': 'alex@example.com',
+            'address': 'X',
+            'city': 'Portland',
+            'state': 'OR',
+            'postal_code': 'x',
+        }
+        response = self.client.post(reverse('marketplace:checkout'), data)
+        self.assertContains(response, 'Enter a complete street address')
+        self.assertContains(response, 'Enter a valid postal code')
+
     def test_category_filter_preserves_search_and_sort(self):
         response = self.client.get(reverse('marketplace:home'), {
             'category': Product.Category.IOT,

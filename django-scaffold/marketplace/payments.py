@@ -161,6 +161,12 @@ def apply_checkout_session_event(event_type, session):
             mark_order_paid(order.confirmation_code, session.get('id'))
     elif event_type in ('checkout.session.expired', 'checkout.session.async_payment_failed'):
         release_order_stock(order.pk)
+    elif event_type in ('charge.refunded', 'refund.updated'):
+        if order.payment_status == Order.PaymentStatus.PAID:
+            order.payment_status = Order.PaymentStatus.REFUNDED
+            order.status = Order.Status.REFUNDED
+            order.save(update_fields=['payment_status', 'status'])
+            send_order_receipt(order)
 
 
 def record_webhook_event(event):
