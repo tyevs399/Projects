@@ -414,3 +414,19 @@ class StripePaymentTests(TestCase):
         self.product.refresh_from_db()
         self.assertEqual(reconciled, 1)
         self.assertEqual(self.product.stock, 4)
+
+    @override_settings(STRIPE_SECRET_KEY='sk_test_example', STRIPE_WEBHOOK_SECRET='whsec_example')
+    @patch('marketplace.payments.stripe_client')
+    def test_reconciliation_releases_orphaned_reservation_without_remote_session(self, get_client):
+        order = self.create_pending_order()
+        order.stripe_session_id = None
+        order.save(update_fields=['stripe_session_id'])
+
+        reconciled = reconcile_expired_reservations()
+
+        self.product.refresh_from_db()
+        order.refresh_from_db()
+        self.assertEqual(reconciled, 1)
+        self.assertEqual(self.product.stock, 4)
+        self.assertTrue(order.stock_released)
+        get_client.assert_not_called()

@@ -150,6 +150,22 @@ class Command(BaseCommand):
                 'product_slugs': ['esp32-dev-board', 'electronics-workbench-starter-set'],
             },
         ]
+        legacy_drone = ProjectTutorial.objects.filter(
+            slug='prop-guarded-esp32-telemetry-microdrone'
+        ).first()
+        drone_defaults = next(
+            tutorial_data for tutorial_data in tutorials
+            if tutorial_data['slug'] == 'esp32-microdrone-telemetry-add-on'
+        )
+        if legacy_drone and not ProjectTutorial.objects.filter(slug=drone_defaults['slug']).exists():
+            legacy_drone.slug = drone_defaults['slug']
+            for field, value in drone_defaults.items():
+                if field != 'product_slugs':
+                    setattr(legacy_drone, field, value)
+            legacy_drone.save()
+            legacy_drone.products.set([
+                products[slug] for slug in drone_defaults['product_slugs']
+            ])
         for tutorial_data in tutorials:
             product_slugs = tutorial_data.pop('product_slugs')
             tutorial, created = ProjectTutorial.objects.get_or_create(

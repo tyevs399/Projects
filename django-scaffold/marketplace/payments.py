@@ -173,13 +173,16 @@ def record_webhook_event(event):
 def reconcile_expired_reservations():
     if not stripe_is_configured():
         raise RuntimeError('Both Stripe secret and webhook keys are required for reconciliation.')
-    client = stripe_client()
     expired_orders = Order.objects.filter(
         payment_status=Order.PaymentStatus.PENDING,
         reservation_expires_at__lte=timezone.now(),
-    ).exclude(stripe_session_id__isnull=True)
+    )
     reconciled = 0
     for order in expired_orders.iterator():
+        if not order.stripe_session_id:
+            reconciled += release_order_stock(order.pk)
+            continue
+        client = stripe_client()
         session = client.v1.checkout.sessions.retrieve(order.stripe_session_id)
         if session.status == 'open':
             session = client.v1.checkout.sessions.expire(order.stripe_session_id)
